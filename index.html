@@ -242,6 +242,22 @@
   .aff-thumb{ width:48px; height:62px; border-radius:6px; object-fit:cover; border:1.5px solid var(--pink); flex:none; background:#fafafa; }
   .aff-thumb.empty{ display:flex; align-items:center; justify-content:center; font-size:10px; color:#999; border:1.5px dashed #bbb; text-align:center; }
   @media (max-width:640px){ .aff-title{ font-size:19px; } .aff-head img{ width:48px; height:48px; } .aff-row{ flex-wrap:wrap; } }
+
+  /* الجوال: كل طالبة بطاقة صغيرة بدل الجدول */
+  @media (max-width: 720px){
+    #affairsList{ display:block; }
+    .table-wrap{ border:none; background:transparent; overflow:visible; }
+    .table-wrap table{ min-width:0 !important; display:block; }
+    .table-wrap thead{ display:none; }
+    #affairsList tr{ display:grid; grid-template-columns:auto auto 1fr auto; grid-template-areas:"chk num name photo" "act act act act"; align-items:center; gap:6px 10px; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:10px 12px; margin:8px 0; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+    #affairsList td{ display:block; border:none; padding:0; text-align:right; }
+    #affairsList td:nth-child(1){ grid-area:chk; }
+    #affairsList td:nth-child(2){ grid-area:num; color:#888; font-weight:700; }
+    #affairsList td:nth-child(3){ grid-area:name; font-size:15px !important; min-width:0; width:auto; }
+    #affairsList td:nth-child(4){ grid-area:photo; }
+    #affairsList td:nth-child(5){ grid-area:act; display:flex; flex-wrap:wrap; gap:6px; border-top:1px dashed var(--line); padding-top:8px; }
+    #affairsList td:only-child{ grid-column:1 / -1; }
+  }
 </style>
 </head>
 <body>
@@ -252,7 +268,7 @@
         <div class="badge"><img id="affLogoImg" alt="شعار المدرسة"></div>
         <h1>ثانوية موضي سلطان العيسى</h1>
         <p>شؤون الطلبة</p>
-        <div class="designer-signature">✨ تصميم: وفاء عليان</div>
+        <div class="designer-signature">✨ إهداء: م. وفاء عليان</div>
       </div>
       <div class="nav-label">الصفوف</div>
       <div id="affNavList"></div>
@@ -262,10 +278,11 @@
     <main class="main" style="padding-bottom:90px;">
       <div class="main-banner">
         <img id="affMainLogoImg" alt="شعار المدرسة">
-        <div>
-          <div class="main-banner-title">بطاقات الطالبات — إدراج الصور وطباعتها</div>
+        <div style="flex:1; text-align:center;">
+          <div class="main-banner-title">بطاقات الطالبات للعام الدراسي 2026-2027</div>
           <div class="main-banner-sub">ثانوية موضي سلطان العيسى بنات — منطقة الأحمدي التعليمية</div>
         </div>
+        <div style="width:70px; flex:none;"></div>
       </div>
       <div class="page-header">
         <div>
@@ -276,15 +293,11 @@
       <div class="controls">
         <div class="field"><label>الشعبة</label><select id="affSection"></select></div>
         <button class="btn btn-outline" onclick="affSelectWithPhotos()">📷 تحديد من لديهن صور</button>
-        <button class="btn btn-primary" style="background:#0D2C54;" onclick="affAddToBasket()">➕ إضافة المحددات إلى طباعة صفوف مختلفة</button>
-        <button class="btn btn-outline" style="border-color:#0D2C54; color:#0D2C54;" onclick="affOpenTransfer()">🔀 نقل المحددات إلى شعبة أخرى</button>
-        <button class="btn btn-outline" style="border-color:#B8001F; color:#B8001F;" onclick="affCleanup()">🧹 حذف الصور نهائياً</button>
+        <button class="btn btn-outline" id="affNoPhotoBtn" onclick="affToggleNoPhoto()">🙍‍♀️ إظهار من ليس لديهن صور فقط</button>
+        <button class="btn btn-primary" style="background:#0D2C54;" onclick="affAddToBasket()">➕ إضافة إلى الطباعة من فصول مختلفة</button>
         
         <button class="btn btn-primary" onclick="affAddStudent()">➕ إضافة طالبة</button>
-        <button class="btn btn-outline" onclick="affOpenPaste()">📋 لصق أسماء</button>
-        <button class="btn btn-outline" onclick="affSortAlpha()">↕️ ترتيب أبجدي</button>
-        <button class="btn btn-outline" style="border-color:#B8001F; color:#B8001F;" onclick="affUndoAll(false)">↩️ تراجع عن آخر تعديل للشعبة</button>
-        <button class="btn btn-outline" style="border-color:#B8001F; color:#B8001F;" onclick="affUndoAll(true)">⏪ استرجاع الصور الأصلية</button>
+        <button class="btn btn-outline" id="affSortBtn" onclick="affSortAlpha()">↕️ ترتيب أبجدي</button>
       </div>
       <div id="affBasket" class="pledge-banner" style="display:none; background:#EAF2FB; border-color:#9DB9DE; color:#0D2C54;"></div>
       <div class="table-wrap">
@@ -294,14 +307,14 @@
         </table>
       </div>
       <div class="app-footer">
-        <span style="color:var(--pink-dark); font-family:'Aref Ruqaa',serif; font-size:15px; font-weight:700;">تصميم وإعداد: وفاء عليان - قسم الحاسوب</span>
+        <span style="color:var(--pink-dark); font-family:'Aref Ruqaa',serif; font-size:15px; font-weight:700;">إهداء: م. وفاء عليان</span>
       </div>
     </main>
   </div>
   <div class="bottom-bar">
     <div class="bottom-bar-inner">
-      <button class="btn btn-primary" id="affPrintBasketBtn" style="display:none; background:#0D2C54;" onclick="affPrintBasket()">🖨️ طباعة بطاقات من صفوف مختلفة (<span id="affBasketCount">0</span>)</button>
-      <button class="btn btn-primary" onclick="affPrintSelected()">🖨️ طباعة بطاقات المحددات (<span id="affPrintCount">0</span>)</button>
+      <button class="btn btn-primary" id="affPrintBasketBtn" style="display:none; background:#0D2C54;" onclick="affPrintBasket()">🖨️ طباعة بطاقات من فصول مختلفة (<span id="affBasketCount">0</span>)</button>
+      <button class="btn btn-primary" onclick="affPrintSelected()">🖨️ طباعة</button>
     </div>
   </div>
 </div>
@@ -406,7 +419,7 @@ function openPhotoCropper(src, rect, cb, onReplace){
   ov.querySelector('#pcCancel').onclick = () => ov.remove();
   const rb = ov.querySelector('#pcReplace'); if(rb) rb.onclick = () => { ov.remove(); onReplace(); };
   ov.querySelector('#pcOk').onclick = () => {
-    const k = 480 / FW, out = document.createElement('canvas'); out.width = 480; out.height = Math.round(FH * k);
+    const k = 600 / FW, out = document.createElement('canvas'); out.width = 600; out.height = Math.round(FH * k);
     const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
     o.drawImage(src, ox * k, oy * k, src.width * s * k, src.height * s * k);
     const url = out.toDataURL('image/jpeg', 0.92);
@@ -432,7 +445,7 @@ function coverCropToFrame(src, rect, extra){
   const s = Math.max(FW / r.w, FH / r.h, sMin);
   let ox = FW / 2 - (r.x + r.w / 2) * s, oy = FH / 2 - (r.y + r.h / 2) * s;
   ox = Math.min(0, Math.max(FW - src.width * s, ox)); oy = Math.min(0, Math.max(FH - src.height * s, oy));
-  const k = 480 / FW, out = document.createElement('canvas'); out.width = 480; out.height = Math.round(FH * k);
+  const k = 600 / FW, out = document.createElement('canvas'); out.width = 600; out.height = Math.round(FH * k);
   const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
   o.drawImage(src, ox * k, oy * k, src.width * s * k, src.height * s * k);
   return out.toDataURL('image/jpeg', 0.92);
@@ -502,7 +515,7 @@ function printCardEntries(entries, win){
           ${minLogoHTML}
           <div style="text-align:center;">
             <h4 style="margin:0; line-height:1.1; font-family:'Reem Kufi', sans-serif; font-size:15pt; color:${T.title}; font-weight:800;">بطاقة طالبة</h4>
-            <div style="margin:1.5px 0 0; display:inline-block; line-height:1.2; font-size:8pt; font-weight:800; color:${T.sub}; ${T.subBox}"><div>منطقة الأحمدي التعليمية</div><div>ثانوية موضي سلطان العيسى - بنات</div></div>
+            <div style="margin:1.5px 0 0; display:inline-block; line-height:1.2; font-size:8pt; font-weight:800; color:${T.sub}; ${T.subBox}"><div>ثانوية موضي سلطان العيسى - بنات</div><div>منطقة الأحمدي التعليمية</div></div>
           </div>
           ${schLogoHTML}
         </div>
@@ -564,7 +577,8 @@ function printAllCards(onlyPhoto, selected){
 let currentGradeId = GRADES[0].id, currentSection = SECTIONS[GRADES[0].id][0];
 let currentUserDisplayName = 'شؤون الطلبة', currentDepartmentName = 'شؤون الطلبة';
 let live = { refs: [], students: null, photos: null, hidden: [], sel: null, bk: {} };
-let pending = 0;
+let pending = 0, affNoPhotoOnly = false;
+function affToggleNoPhoto(){ affNoPhotoOnly = !affNoPhotoOnly; const b = document.getElementById('affNoPhotoBtn'); b.textContent = affNoPhotoOnly ? '👥 إظهار جميع الطالبات' : '🙍‍♀️ إظهار من ليس لديهن صور فقط'; b.style.background = affNoPhotoOnly ? '#FFE9A8' : ''; renderAffairs(); }
 
 function secName(){ return `section_${currentGradeId}_${currentSection}`; }
 function bkRef(name, idx){ return db.ref(DB_PREFIX + 'photo_backup/' + name + '/' + idx); }
@@ -630,10 +644,11 @@ function renderAffairs(){
     if(live.hidden.includes(name)) return;
     n++;
     const ph = live.photos[idx]; if(ph) withPhoto++;
+    if(affNoPhotoOnly && ph) return;
     html += `<tr>
       <td><input type="checkbox" style="width:18px; height:18px;" ${live.sel.has(idx) ? 'checked' : ''} onchange="affToggle(${idx}, this.checked)"></td>
       <td>${n}</td>
-      <td class="name-cell" style="font-size:14px; font-weight:700;"><input value="${escHtml(name)}" style="border:1px solid var(--line); background:#fff;" onchange="affRename(${idx}, this)"></td>
+      <td class="name-cell" style="font-size:14px; font-weight:700;">${AFF_ADD_ONLY ? escHtml(name) : `<input value="${escHtml(name)}" style="border:1px solid var(--line); background:#fff;" onchange="affRename(${idx}, this)">`}</td>
       <td>${ph ? `<img class="aff-thumb" src="${ph}" alt="" style="margin:0 auto; display:block;">` : '<div class="aff-thumb empty" style="margin:0 auto;">بلا صورة</div>'}</td>
       <td>
         <input type="file" accept="image/*" id="affFile_${idx}" style="display:none;" onchange="affUploadPhoto(event, ${idx})">
@@ -641,7 +656,7 @@ function renderAffairs(){
         ${ph ? `<button class="btn btn-outline" onclick="affRecrop(${idx})">✂️ تعديل</button>` : ''}
         ${live.bk && live.bk[idx] ? `<button class="btn btn-outline" style="color:#0D2C54; border-color:#0D2C54;" onclick="affUndo(${idx})">${ph ? '↩️ تراجع' : '↩️ استرجاع'}</button>` : ''}
         ${ph ? `<button class="btn btn-outline" style="color:var(--red); border-color:var(--red);" onclick="affRemovePhoto(${idx})">🗑️ صورة</button>` : ''}
-        <span style="white-space:nowrap;"><button class="btn btn-outline" title="أعلى" onclick="affMove(${idx},-1)">▲</button><button class="btn btn-outline" title="أسفل" onclick="affMove(${idx},1)">▼</button><button class="btn btn-danger" title="حذف الطالبة" onclick="affDeleteStudent(${idx})">❌ حذف</button></span>
+        ${AFF_ADD_ONLY ? '' : `<span style="white-space:nowrap;"><button class="btn btn-outline" title="أعلى" onclick="affMove(${idx},-1)">▲</button><button class="btn btn-outline" title="أسفل" onclick="affMove(${idx},1)">▼</button><button class="btn btn-danger" title="حذف الطالبة" onclick="affDeleteStudent(${idx})">❌ حذف</button></span>`}
       </td></tr>`;
   });
   list.innerHTML = html;
@@ -651,7 +666,7 @@ function renderAffairs(){
 
 
 
-/* ===== طباعة بطاقات من صفوف مختلفة: تجميع طالبات من صفوف وشعب مختلفة في طباعة واحدة ===== */
+/* ===== طباعة بطاقات من فصول مختلفة: تجميع طالبات من صفوف وشعب مختلفة في طباعة واحدة ===== */
 const BASKET_KEY = 'moudi_affairs_basket_v1';
 let basket = [];
 try{ basket = JSON.parse(localStorage.getItem(BASKET_KEY) || '[]'); }catch(e){ basket = []; }
@@ -666,7 +681,7 @@ function affAddToBasket(){
     if(!basket.some(b => bkeyOf(b) === bkeyOf(e))){ basket.push(e); added++; }
   });
   saveBasket();
-  setStatus(`🧺 أُضيفت ${added} طالبة إلى قائمة طباعة صفوف مختلفة (المجموع ${basket.length}). انتقلي لشعبة أخرى وأضيفي منها.`, '#BFF0CF');
+  setStatus(`🧺 أُضيفت ${added} طالبة إلى قائمة طباعة فصول مختلفة (المجموع ${basket.length}). انتقلي لشعبة أخرى وأضيفي منها.`, '#BFF0CF');
 }
 function affRemoveFromBasket(i){ basket.splice(i, 1); saveBasket(); }
 function affClearBasket(){ if(basket.length && !confirm('تفريغ قائمة الطباعة بالكامل؟')) return; basket = []; saveBasket(); }
@@ -678,7 +693,7 @@ function renderBasket(){
   if(!basket.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
   const groups = {};
   basket.forEach((b, i) => { const g = b.gradeId + '|' + b.section; (groups[g] = groups[g] || []).push({ b, i }); });
-  let html = `<b>🗂️ طباعة بطاقات من صفوف مختلفة: ${basket.length} طالبة</b> <button class="btn btn-outline" style="padding:3px 10px; font-size:12px; color:var(--red); border-color:var(--red);" onclick="affClearBasket()">🗑️ تفريغ القائمة</button>`;
+  let html = `<b>🗂️ طباعة بطاقات من فصول مختلفة: ${basket.length} طالبة</b> <button class="btn btn-outline" style="padding:3px 10px; font-size:12px; color:var(--red); border-color:var(--red);" onclick="affClearBasket()">🗑️ تفريغ القائمة</button>`;
   Object.keys(groups).forEach(g => {
     const [gid, sec] = g.split('|'), gr = GRADES.find(x => x.id === gid);
     html += `<div style="margin-top:6px;"><b style="font-size:13px;">${escHtml(gr ? gr.name : gid)} — ${escHtml(sec)}:</b> ` +
@@ -864,6 +879,8 @@ async function affDoTransfer(idxs, names, toG, toSec){
 
 
 /* ===== إدارة أسماء الطالبات (إضافة / تعديل / حذف / ترتيب / لصق) ===== */
+/* وضع الإضافة فقط: شؤون الطلبة تضيف أسماء جديدة ولا تعدّل أو تحذف أو تعيد ترتيب الموجودات. غيّريها إلى false لإتاحة كل الصلاحيات */
+const AFF_ADD_ONLY = true;
 const arNorm = n => String(n).replace(/[ً-ٰٟ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const arCmp = (a, b) => arNorm(a).localeCompare(arNorm(b), 'ar');
 const isSortedAr = l => { for(let i = 1; i < l.length; i++) if(arCmp(l[i-1], l[i]) > 0) return false; return true; };
@@ -894,7 +911,7 @@ async function affAddStudent(){
   const n = (prompt('اسم الطالبة الجديدة (الاسم الكامل):') || '').trim(); if(!n) return;
   const L = (live.students || []).slice();
   if(L.some(x => arNorm(x) === arNorm(n))){ alert('هذا الاسم موجود مسبقًا في الشعبة.'); return; }
-  if(!L.length || !isSortedAr(L)){ trackWrite(db.ref(secPath() + '/students/' + L.length).set(n)); return; }
+  if(AFF_ADD_ONLY || !L.length || !isSortedAr(L)){ trackWrite(db.ref(secPath() + '/students/' + L.length).set(n)); return; }
   let pos = L.findIndex(x => arCmp(x, n) > 0); if(pos < 0) pos = L.length;
   const nl = L.slice(); nl.splice(pos, 0, n);
   await affRosterChange(L, nl, nl.map((_, i) => i < pos ? i : (i === pos ? -1 : i - 1)), `أُضيفت «${n}» برقم ${pos + 1} حسب الترتيب الأبجدي`);
@@ -932,7 +949,7 @@ function affOpenPaste(){
     <textarea id="pnTxt" rows="10" style="width:100%; font-family:inherit; font-size:14px; padding:8px; border:1px solid var(--line); border-radius:8px;"></textarea>
     <select id="pnMode" style="width:100%; padding:8px; margin-top:8px; border:1px solid var(--line); border-radius:8px; font-family:inherit;">
       <option value="add">إضافة للموجودات في آخر القائمة (تجاهل المكرر)</option>
-      <option value="rep">استبدال القائمة بالكامل (من لم يُكتب اسمها تُحذف مع سجلاتها)</option></select>
+      ${AFF_ADD_ONLY ? '' : '<option value="rep">استبدال القائمة بالكامل (من لم يُكتب اسمها تُحذف مع سجلاتها)</option>'}</select>
     <div style="display:flex; gap:8px; justify-content:center; margin-top:12px;"><button class="btn btn-primary" id="pnOk">تطبيق</button><button class="btn btn-outline" id="pnNo">إلغاء</button></div></div>`;
   document.body.appendChild(ov);
   ov.querySelector('#pnNo').onclick = () => ov.remove();
@@ -950,6 +967,7 @@ function affOpenPaste(){
     await affRosterChange(L, names, mapping, 'تم استبدال القائمة');
   };
 }
+
 
 /* ===== تنظيف المساحة بعد الطباعة ===== */
 async function affCleanup(){
@@ -1021,6 +1039,7 @@ function affRemovePhoto(idx){
 window.addEventListener('beforeunload', e => { if(pending > 0){ e.preventDefault(); e.returnValue = ''; } });
 ['affLogoImg','affMainLogoImg'].forEach(id => { document.getElementById(id).src = getSchoolLogo(); });
 document.getElementById('affSection').onchange = e => { currentSection = e.target.value; watchSection(); };
+if(AFF_ADD_ONLY){ const b = document.getElementById('affSortBtn'); if(b) b.style.display = 'none'; }
 fillSections(); renderAffNav(); watchSection(); renderBasket(); setStatus('جاهزة', '#FFD37A');
 </script>
 </body>
