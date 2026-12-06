@@ -267,9 +267,12 @@
   .cm-row{ display:flex; gap:10px; padding:5px 12px; border-bottom:1px dashed var(--line); font-size:13.5px; font-weight:600; }
   .cm-row:nth-child(even){ background:#FDF8F9; } .cm-row i{ font-style:normal; width:22px; color:#888; font-weight:800; flex:none; text-align:center; }
   .cm-search{ width:100%; max-width:420px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-family:inherit; font-size:14px; }
-  .cm-row span{ flex:1; }
+  .cm-row span{ flex:1 1 50%; min-width:0; }
+  .cm-tw{ flex:0 0 46%; max-width:46%; display:flex; flex-direction:column; align-items:flex-start; align-self:center; }
   .cm-sec{ font-style:normal; font-size:11.5px; font-weight:800; color:#0D2C54; background:#EAF2FB; border:1px solid #9DB9DE; border-radius:8px; padding:0 7px; white-space:nowrap; align-self:center; }
-  .cm-sec.bad{ color:#8A0018; background:#FDECEC; border-color:#E5808C; }
+  .cm-linkbtn{padding:2px 8px; font-size:11px; margin-top:3px; background:#fff; border:1px solid #E85A71; color:#8A1C30; border-radius:8px; cursor:pointer;}
+  .cm-hint{display:block;font-size:10px;color:#7a1f2e;font-weight:600;margin-top:2px;line-height:1.4}
+.cm-sec.bad{ color:#8A0018; background:#FDECEC; border-color:#E5808C; }
 </style>
 </head>
 <body>
@@ -1031,7 +1034,7 @@ function renderCommittees(){
     return;
   }
   const all = COMMITTEES[currentGradeId] || [], list = cmSel === 'all' ? all : all.filter(c => String(c.no) === String(cmSel)), total = list.reduce((a, c) => a + c.students.length, 0);
-  html += '<div class="cm-grid">' + list.map(c => `<div class="cm-card"><div class="cm-head"><b>لجنة ${c.no}</b><small>${c.students.length} طالبة</small><button class="btn" style="background:#fff; color:var(--pink-dark); padding:3px 9px; font-size:12px;" onclick="cmSel='${c.no}'; affPrintCommittee()">🖨️ طباعة</button></div>` + c.students.map(([n, name]) => `<div class="cm-row"><i>${n}</i><span>${escHtml(name)}</span>${cmSecTag(currentGradeId, name)}</div>`).join('') + '</div>').join('') + '</div>';
+  html += '<div class="cm-grid">' + list.map(c => `<div class="cm-card"><div class="cm-head"><b>لجنة ${c.no}</b><small>${c.students.length} طالبة</small><button class="btn" style="background:#fff; color:var(--pink-dark); padding:3px 9px; font-size:12px;" onclick="cmSel='${c.no}'; affPrintCommittee()">🖨️ طباعة</button></div>` + c.students.map(([n, name]) => `<div class="cm-row"><i>${n}</i><span>${escHtml(name)}</span><div class="cm-tw">${cmSecTag(currentGradeId, name, c.no, n)}</div></div>`).join('') + '</div>').join('') + '</div>';
   box.innerHTML = html;
   if(!CM_DB[currentGradeId]) cmLoadGrade(currentGradeId).then(() => { if(affTab === 'comm') renderCommittees(); }).catch(() => {});
   document.getElementById('cmSummary').textContent = `عدد اللجان: ${list.length} — عدد الطالبات: ${total}`;
@@ -1054,14 +1057,7 @@ async function affPrintCommittee(){
     // 2) مطابقة طالبات اللجنة مع الدفتر
     const found = [], missing = [];
     com.students.forEach(([n, pname]) => {
-      const key = cmKey(pname), tok = cmTokens(pname);
-      let hit = null; const ex = dbList.filter(x => x.key === key);
-      if(ex.length === 1) hit = ex[0];
-      else if(!ex.length){
-        let best = null, bs = 0, tie = false;
-        dbList.forEach(x => { const sc = cmScore(x.tok, tok); if(sc > bs){ bs = sc; best = x; tie = false; } else if(sc === bs && best) tie = true; });
-        if(best && bs >= 0.75 && !tie) hit = best;
-      }
+      const hit = cmMatchOne(dbList, pname, gid);
       if(hit) found.push(Object.assign({ seat: n }, hit)); else missing.push(pname);
     });
     // 3) الصور والمخفيات للشعب المعنية فقط
@@ -1089,7 +1085,10 @@ async function cmLoadGrade(gid){
   }));
   CM_DB[gid] = list; return list;
 }
-function cmMatchOne(dbList, pname){
+function cmMatchOne(dbList, pname, gid){
+  const L = CM_LINKS[gid];
+  if(L){ const ck = cmKey(pname), lk = Object.keys(L).filter(k => cmKey(L[k]) === ck);
+    if(lk.length){ const m = dbList.filter(x => lk.includes(cmSafeKey(x.key))); if(m.length === 1) return Object.assign({ linked: true, lkey: cmSafeKey(m[0].key) }, m[0]); } }
   const key = cmKey(pname), tok = cmTokens(pname), ex = dbList.filter(x => x.key === key);
   if(ex.length === 1) return ex[0];
   if(ex.length) return null;
@@ -1097,10 +1096,40 @@ function cmMatchOne(dbList, pname){
   dbList.forEach(x => { const sc = cmScore(x.tok, tok); if(sc > bs){ bs = sc; best = x; tie = false; } else if(sc === bs && best) tie = true; });
   return best && bs >= 0.75 && !tie ? best : null;
 }
-function cmSecTag(gid, pname){
+let CM_LINKS = {};   // ربط يدوي: اسم الطالبة في الدفتر -> اسمها في كشف اللجنة (لا يغيّر أي اسم)
+function cmSafeKey(k){ return String(k).replace(/[.$#\[\]\/]/g, ''); }
+function cmLinkedTo(gid, nbName){ const v = (CM_LINKS[gid] || {})[cmSafeKey(cmKey(nbName))]; return v ? cmKey(v) : null; }
+try{ db.ref(DB_PREFIX + 'committee_links').on('value', sn => { CM_LINKS = sn.val() || {}; if(typeof affTab !== 'undefined' && affTab === 'comm') renderCommittees(); }); }catch(e){}
+function cmSecTag(gid, pname, no, n){
   const l = CM_DB[gid]; if(!l) return '';
-  const h = cmMatchOne(l, pname);
-  return h ? `<em class="cm-sec">${escHtml(h.sec)}</em>` : '<em class="cm-sec bad">⚠️ غير موجودة في الدفتر</em>';
+  const h = cmMatchOne(l, pname, gid);
+  if(h) return `<em class="cm-sec">${h.linked ? '🔗 ' : ''}${escHtml(h.sec)}</em>` + (h.linked && no !== undefined ? `<small class="cm-hint" style="color:#555;">${escHtml(h.name)} <a href="#" onclick="cmUnlink('${gid}','${h.lkey}'); return false;" style="color:#a22;">فك الربط</a></small>` : '');
+  const tk = cmTokens(pname); let best = null, bs = 0;
+  l.forEach(x => { const sc = x.tok.filter(t => tk.includes(t)).length / Math.max(x.tok.length, tk.length); if(sc > bs){ bs = sc; best = x; } });
+  const hint = best && bs >= 0.4 ? `<small class="cm-hint">الأقرب في الدفتر: ${escHtml(best.name)} (${escHtml(best.sec)})</small>` : '<small class="cm-hint">لا يوجد اسم قريب في الدفتر</small>';
+  const btn = no !== undefined ? `<button class="btn cm-linkbtn" onclick="cmOpenLink(${no}, ${n})">🔗 ربط بطالبة من الدفتر</button>` : '';
+  return '<em class="cm-sec bad">⚠️ غير موجودة في الدفتر</em>' + hint + btn;
+}
+function cmUnlink(gid, k){ if(confirm('فك الربط بين هذه الطالبة واسمها في كشف اللجنة؟')) db.ref(DB_PREFIX + 'committee_links/' + gid + '/' + k).remove(); }
+async function cmOpenLink(no, n){
+  const gid = currentGradeId, com = (COMMITTEES[gid] || []).find(c => c.no === no); if(!com) return;
+  const row = com.students.find(r => r[0] === n); if(!row) return; const pname = row[1];
+  const list = await cmLoadGrade(gid), tk = cmTokens(pname);
+  const sorted = list.map(x => ({ x, sc: x.tok.filter(t => tk.includes(t)).length / Math.max(x.tok.length, tk.length) })).sort((a, b) => b.sc - a.sc).map(o => o.x);
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:12px; direction:rtl; font-family:inherit;';
+  ov.innerHTML = `<div style="background:#fff; border-radius:14px; padding:14px; width:100%; max-width:420px; max-height:90vh; display:flex; flex-direction:column; gap:8px;">
+    <div style="font-weight:800; color:#8A1C30;">🔗 ربط «${escHtml(pname)}» بطالبة في الدفتر</div>
+    <div style="font-size:12px; color:#666;">اختاري الطالبة نفسها من الدفتر. لن يتغير أي اسم، فقط يُربط رقم اللجنة.</div>
+    <input id="cmLkQ" placeholder="🔎 ابحثي في أسماء الدفتر" style="padding:8px; border:1px solid #ccc; border-radius:8px; font-family:inherit;">
+    <div id="cmLkL" style="overflow:auto; flex:1; border:1px solid #eee; border-radius:8px;"></div>
+    <button class="btn btn-outline" id="cmLkX">إلغاء</button></div>`;
+  document.body.appendChild(ov);
+  const L = ov.querySelector('#cmLkL'), Q = ov.querySelector('#cmLkQ');
+  const draw = () => { const q = arNormC(Q.value); L.innerHTML = sorted.filter(x => !q || arNormC(x.name).includes(q)).slice(0, 80).map(x => `<div data-k="${escHtml(cmSafeKey(x.key))}" style="padding:7px 10px; border-bottom:1px solid #f1f1f1; cursor:pointer; font-weight:600; font-size:13px;">${escHtml(x.name)} <small style="color:#0D2C54;">(${escHtml(x.sec)})</small></div>`).join('') || '<div style="padding:10px; color:#888;">لا نتائج</div>'; };
+  draw(); Q.oninput = draw;
+  L.onclick = ev => { const d = ev.target.closest('[data-k]'); if(!d) return; db.ref(DB_PREFIX + 'committee_links/' + gid + '/' + d.dataset.k).set(pname).then(() => ov.remove()).catch(() => alert('تعذّر الحفظ، تأكدي من الإنترنت.')); };
+  ov.querySelector('#cmLkX').onclick = () => ov.remove();
 }
 function arNormC(n){ return String(n).replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
 
@@ -1128,6 +1157,8 @@ function cmBuild(){
 }
 function affCommitteeOf(gradeId, name){
   if(!CM_INDEX) cmBuild();
+  const lk = cmLinkedTo(gradeId, name);
+  if(lk){ const e = (CM_INDEX[gradeId] || []).find(x => x.key === lk); if(e) return e.no; }
   const key = cmKey(name), tok = cmTokens(name);
   const find = list => {
     const ex = list.filter(x => x.key === key); if(ex.length === 1) return ex[0].no;
