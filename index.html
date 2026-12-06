@@ -521,7 +521,7 @@ function printCardEntries(entries, win){
   let cardsHTML = ''; const noCom = [];
   entries.forEach(e => {
     const name = e.name, photo = e.photo;
-    const com = (e.gradeId === 'g12s' || e.gradeId === 'g12l') ? null : affCommitteeOf(e.gradeId, name); if(!com && !(e.gradeId === 'g12s' || e.gradeId === 'g12l')) noCom.push(name);
+    const isG12 = (e.gradeId === 'g12s' || e.gradeId === 'g12l'), cInfo = isG12 ? null : affCommitteeInfo(e.gradeId, name), com = cInfo ? cInfo.no : null, seat = cInfo ? cInfo.seat : null; if(!com && !(e.gradeId === 'g12s' || e.gradeId === 'g12l')) noCom.push(name);
     const isGrade12 = e.gradeId === 'g12s' || e.gradeId === 'g12l';
     const shortName = formatThreePartName(name);
 
@@ -535,6 +535,7 @@ function printCardEntries(entries, win){
     cardsHTML += `
       <div style="width:90mm; height:60mm; ${T.box} border-radius:4mm; padding:3mm; display:flex; flex-direction:column; justify-content:space-between; page-break-inside:avoid; box-sizing:border-box; position:relative; overflow:hidden;">
         ${T.deco}
+        ${seat ? `<div style="position:absolute; right:3.5mm; bottom:10mm; width:9.5mm; height:9.5mm; border:1.6px solid ${T.line}; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12pt; font-weight:800; color:${T.val}; background:#fff; z-index:2; box-sizing:border-box;">${seat}</div>` : ''}
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid ${T.line}; padding-bottom:2px; z-index:1;">
           ${minLogoHTML}
           <div style="text-align:center;">
@@ -940,10 +941,12 @@ async function affAddStudent(){
   const n = (prompt('اسم الطالبة الجديدة (الاسم الكامل):') || '').trim(); if(!n) return;
   const L = (live.students || []).slice();
   if(L.some(x => arNorm(x) === arNorm(n))){ alert('هذا الاسم موجود مسبقًا في الشعبة.'); return; }
-  if(AFF_ADD_ONLY || !L.length || !isSortedAr(L)){ trackWrite(db.ref(secPath() + '/students/' + L.length).set(n)); return; }
-  let pos = L.findIndex(x => arCmp(x, n) > 0); if(pos < 0) pos = L.length;
-  const nl = L.slice(); nl.splice(pos, 0, n);
-  await affRosterChange(L, nl, nl.map((_, i) => i < pos ? i : (i === pos ? -1 : i - 1)), `أُضيفت «${n}» برقم ${pos + 1} حسب الترتيب الأبجدي`);
+  if(!L.length){ trackWrite(db.ref(secPath() + '/students/0').set(n)); return; }
+  // الإضافة ثم الترتيب الأبجدي التلقائي (سجلات وصور كل طالبة تنتقل معها)
+  const items = L.map((x, i) => ({ n: x, oi: i })).concat([{ n, oi: -1 }]);
+  items.sort((a, b) => arCmp(a.n, b.n));
+  const nl = items.map(o => o.n), pos = items.findIndex(o => o.oi === -1);
+  await affRosterChange(L, nl, items.map(o => o.oi), `أُضيفت «${n}» برقم ${pos + 1} حسب الترتيب الأبجدي`);
 }
 async function affSortAlpha(){
   const L = (live.students || []).slice(); if(L.length < 2) return;
@@ -1104,6 +1107,8 @@ function cmSecTag(gid, pname, no, n){
   const l = CM_DB[gid]; if(!l) return '';
   const h = cmMatchOne(l, pname, gid);
   if(h) return `<em class="cm-sec">${h.linked ? '🔗 ' : ''}${escHtml(h.sec)}</em>` + (h.linked && no !== undefined ? `<small class="cm-hint" style="color:#555;">${escHtml(h.name)} <a href="#" onclick="cmUnlink('${gid}','${h.lkey}'); return false;" style="color:#a22;">فك الربط</a></small>` : '');
+  const dup = l.filter(x => x.key === cmKey(pname));
+  if(dup.length > 1) return '<em class="cm-sec bad">⚠️ الاسم مكرر في الدفتر</em><small class="cm-hint">' + dup.map(x => escHtml(x.sec)).join('، ') + '</small>' + (no !== undefined ? `<button class="btn cm-linkbtn" onclick="cmOpenLink(${no}, ${n})">🔗 اختيار الصحيحة</button>` : '');
   const tk = cmTokens(pname); let best = null, bs = 0;
   l.forEach(x => { const sc = x.tok.filter(t => tk.includes(t)).length / Math.max(x.tok.length, tk.length); if(sc > bs){ bs = sc; best = x; } });
   const hint = best && bs >= 0.4 ? `<small class="cm-hint">الأقرب في الدفتر: ${escHtml(best.name)} (${escHtml(best.sec)})</small>` : '<small class="cm-hint">لا يوجد اسم قريب في الدفتر</small>';
@@ -1131,7 +1136,7 @@ async function cmOpenLink(no, n){
   L.onclick = ev => { const d = ev.target.closest('[data-k]'); if(!d) return; db.ref(DB_PREFIX + 'committee_links/' + gid + '/' + d.dataset.k).set(pname).then(() => ov.remove()).catch(() => alert('تعذّر الحفظ، تأكدي من الإنترنت.')); };
   ov.querySelector('#cmLkX').onclick = () => ov.remove();
 }
-function arNormC(n){ return String(n).replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
+function arNormC(n){ return String(n).replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD\u0640]/g, '').replace(/[\u00A0\u2000-\u200A\u3000]/g, ' ').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
 
 
 /* ===== مطابقة اسم الطالبة مع قوائم اللجان (لطباعة رقم اللجنة على البطاقة) ===== */
@@ -1153,23 +1158,24 @@ function cmScore(a, b){
 let CM_INDEX = null;
 function cmBuild(){
   CM_INDEX = {};
-  Object.keys(COMMITTEES).forEach(g => { CM_INDEX[g] = []; COMMITTEES[g].forEach(c => c.students.forEach(([n, name]) => CM_INDEX[g].push({ no: c.no, key: cmKey(name), tok: cmTokens(name) }))); });
+  Object.keys(COMMITTEES).forEach(g => { CM_INDEX[g] = []; COMMITTEES[g].forEach(c => c.students.forEach(([n, name]) => CM_INDEX[g].push({ no: c.no, seat: n, key: cmKey(name), tok: cmTokens(name) }))); });
 }
-function affCommitteeOf(gradeId, name){
+function affCommitteeInfo(gradeId, name){
   if(!CM_INDEX) cmBuild();
   const lk = cmLinkedTo(gradeId, name);
-  if(lk){ const e = (CM_INDEX[gradeId] || []).find(x => x.key === lk); if(e) return e.no; }
+  if(lk){ const e = (CM_INDEX[gradeId] || []).find(x => x.key === lk); if(e) return e; }
   const key = cmKey(name), tok = cmTokens(name);
   const find = list => {
-    const ex = list.filter(x => x.key === key); if(ex.length === 1) return ex[0].no;
+    const ex = list.filter(x => x.key === key); if(ex.length === 1) return ex[0];
     let best = null, bs = 0, tie = false;
     list.forEach(x => { const sc = cmScore(x.tok, tok); if(sc > bs){ bs = sc; best = x; tie = false; } else if(sc === bs && best && x.no !== best.no) tie = true; });
-    return best && bs >= 0.75 && !tie ? best.no : null;
+    return best && bs >= 0.75 && !tie ? best : null;
   };
   let r = find(CM_INDEX[gradeId] || []);
-  if(r === null){ const all = [].concat(...Object.values(CM_INDEX)); const ex = all.filter(x => x.key === key); if(ex.length === 1) r = ex[0].no; }
+  if(r === null){ const all = [].concat(...Object.values(CM_INDEX)); const ex = all.filter(x => x.key === key); if(ex.length === 1) r = ex[0]; }
   return r;
 }
+function affCommitteeOf(gradeId, name){ const r = affCommitteeInfo(gradeId, name); return r ? r.no : null; }
 
 /* ===== تنظيف المساحة بعد الطباعة ===== */
 async function affCleanup(){
