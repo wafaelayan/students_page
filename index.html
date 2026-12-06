@@ -686,7 +686,7 @@ function renderAffairs(){
         ${ph ? `<button class="btn btn-outline" onclick="affRecrop(${idx})">✂️ تعديل</button>` : ''}
         ${live.bk && live.bk[idx] ? `<button class="btn btn-outline" style="color:#0D2C54; border-color:#0D2C54;" onclick="affUndo(${idx})">${ph ? '↩️ تراجع' : '↩️ استرجاع'}</button>` : ''}
         ${ph ? `<button class="btn btn-outline" style="color:var(--red); border-color:var(--red);" onclick="affRemovePhoto(${idx})">🗑️ صورة</button>` : ''}
-        ${AFF_ADD_ONLY ? '' : `<span style="white-space:nowrap;"><button class="btn btn-outline" title="أعلى" onclick="affMove(${idx},-1)">▲</button><button class="btn btn-outline" title="أسفل" onclick="affMove(${idx},1)">▼</button><button class="btn btn-danger" title="حذف الطالبة" onclick="affDeleteStudent(${idx})">❌ حذف</button></span>`}
+        <span style="white-space:nowrap;">${AFF_ADD_ONLY ? '' : `<button class="btn btn-outline" title="أعلى" onclick="affMove(${idx},-1)">▲</button><button class="btn btn-outline" title="أسفل" onclick="affMove(${idx},1)">▼</button>`}<button class="btn btn-danger" title="حذف الطالبة" onclick="affDeleteStudent(${idx})">❌ حذف</button></span>
       </td></tr>`;
   });
   list.innerHTML = html;
