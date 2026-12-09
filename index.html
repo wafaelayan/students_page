@@ -270,6 +270,7 @@
   .cm-row span{ flex:1 1 50%; min-width:0; }
   .cm-tw{ flex:0 0 46%; max-width:46%; display:flex; flex-direction:column; align-items:flex-start; align-self:center; }
   .cm-sec{ font-style:normal; font-size:11.5px; font-weight:800; color:#0D2C54; background:#EAF2FB; border:1px solid #9DB9DE; border-radius:8px; padding:0 7px; white-space:nowrap; align-self:center; }
+  .cm-pick{ width:18px; height:18px; flex:none; align-self:center; accent-color:#8A1C30; margin-inline-end:4px; }
   .cm-linkbtn{padding:2px 8px; font-size:11px; margin-top:3px; background:#fff; border:1px solid #E85A71; color:#8A1C30; border-radius:8px; cursor:pointer;}
   .cm-hint{display:block;font-size:10px;color:#7a1f2e;font-weight:600;margin-top:2px;line-height:1.4}
 .cm-sec.bad{ color:#8A0018; background:#FDECEC; border-color:#E5808C; }
@@ -1036,7 +1037,7 @@ function renderCommittees(){
   let html = `<div class="page-header"><div><h2>لجان الاختبارات — ${escHtml(g.name)}</h2><div class="sub" id="cmSummary"></div></div></div>
     <div class="controls">
       <div class="field" style="flex:0 1 190px;"><label>اللجنة</label><select id="cmSelect" onchange="cmSel=this.value; renderCommittees();"><option value="all">كل اللجان</option>${(COMMITTEES[currentGradeId] || []).map(c => `<option value="${c.no}" ${String(cmSel) === String(c.no) ? 'selected' : ''}>لجنة ${c.no} (${c.students.length})</option>`).join('')}</select></div>
-      <button class="btn btn-primary" onclick="affPrintCommittee()">🖨️ طباعة بطاقات اللجنة</button>
+      <button class="btn btn-primary" onclick="affPrintCommittee()">🖨️ طباعة بطاقات المحددات</button>
       <input class="cm-search" id="cmSearch" placeholder="🔎 ابحثي باسم الطالبة لمعرفة لجنتها (في كل الصفوف)" value="${escHtml(cmQuery)}" oninput="cmQuery=this.value; renderCommittees(); const e=document.getElementById('cmSearch'); e.focus(); e.setSelectionRange(e.value.length,e.value.length);"></div>`;
   if(q){
     const hits = [];
@@ -1048,16 +1049,23 @@ function renderCommittees(){
     return;
   }
   const all = COMMITTEES[currentGradeId] || [], list = cmSel === 'all' ? all : all.filter(c => String(c.no) === String(cmSel)), total = list.reduce((a, c) => a + c.students.length, 0);
-  html += '<div class="cm-grid">' + list.map(c => `<div class="cm-card"><div class="cm-head"><b>لجنة ${c.no}</b><small>${c.students.length} طالبة</small><button class="btn" style="background:#fff; color:var(--pink-dark); padding:3px 9px; font-size:12px;" onclick="cmSel='${c.no}'; affPrintCommittee()">🖨️ طباعة</button></div>` + c.students.map(([n, name]) => `<div class="cm-row"><i>${n}</i><span>${escHtml(name)}</span><div class="cm-tw">${cmSecTag(currentGradeId, name, c.no, n)}</div></div>`).join('') + '</div>').join('') + '</div>';
+  html += '<div class="cm-grid">' + list.map(c => `<div class="cm-card"><div class="cm-head"><b>لجنة ${c.no}</b><small id="cmCnt_${c.no}">${cmPickedCount(c)} من ${c.students.length} محددة</small><button class="btn" style="background:#fff; color:var(--pink-dark); padding:3px 9px; font-size:12px;" onclick="cmPickAll(${c.no}, true)">☑️ الكل</button><button class="btn" style="background:#fff; color:var(--pink-dark); padding:3px 9px; font-size:12px;" onclick="cmPickAll(${c.no}, false)">☐ إلغاء</button><button class="btn" style="background:#fff; color:var(--pink-dark); padding:3px 9px; font-size:12px;" onclick="cmSel='${c.no}'; affPrintCommittee()">🖨️ طباعة المحدد</button></div>` + c.students.map(([n, name]) => `<div class="cm-row"><input type="checkbox" class="cm-pick" data-c="${c.no}" data-n="${n}" ${cmIsPicked(c.no, n) ? 'checked' : ''} onchange="cmPick(${c.no}, ${n}, this.checked)"><i>${n}</i><span>${escHtml(name)}</span><div class="cm-tw">${cmSecTag(currentGradeId, name, c.no, n)}</div></div>`).join('') + '</div>').join('') + '</div>';
   box.innerHTML = html;
   if(!CM_DB[currentGradeId]) cmLoadGrade(currentGradeId).then(() => { if(affTab === 'comm') renderCommittees(); }).catch(() => {});
   document.getElementById('cmSummary').textContent = `عدد اللجان: ${list.length} — عدد الطالبات: ${total}`;
 }
+const CM_PICK = {};   // تحديد الطالبات للطباعة: المفتاح gid_لجنة_رقم الجلوس، والقيمة false = غير محددة
+function cmIsPicked(no, n){ return CM_PICK[currentGradeId + '_' + no + '_' + n] !== false; }
+function cmPickedCount(c){ return c.students.filter(([n]) => cmIsPicked(c.no, n)).length; }
+function cmUpdCnt(c){ const e = document.getElementById('cmCnt_' + c.no); if(e) e.textContent = cmPickedCount(c) + ' من ' + c.students.length + ' محددة'; }
+function cmPick(no, n, on){ CM_PICK[currentGradeId + '_' + no + '_' + n] = !!on; const c = (COMMITTEES[currentGradeId] || []).find(x => x.no === no); if(c) cmUpdCnt(c); }
+function cmPickAll(no, on){ const c = (COMMITTEES[currentGradeId] || []).find(x => x.no === no); if(!c) return; c.students.forEach(([n]) => { CM_PICK[currentGradeId + '_' + no + '_' + n] = !!on; }); document.querySelectorAll('.cm-pick[data-c="' + no + '"]').forEach(i => { i.checked = !!on; }); cmUpdCnt(c); }
 /* ===== طباعة بطاقات لجنة كاملة (من كل شعب الصف) ===== */
 async function affPrintCommittee(){
   const gid = currentGradeId, grade = GRADES.find(g => g.id === gid), all = COMMITTEES[gid] || [];
   if(cmSel === 'all'){ alert('اختاري رقم اللجنة من القائمة أولًا.'); return; }
   const com = all.find(c => String(c.no) === String(cmSel)); if(!com){ alert('اللجنة غير موجودة.'); return; }
+  if(!cmPickedCount(com)){ alert('لم تحددي أي طالبة. ضعي ✓ بجانب الطالبات المراد طباعة بطاقاتهن.'); return; }
   const win = window.open('', '_blank');
   if(win) win.document.write('<html dir="rtl"><body style="font-family:sans-serif; padding:40px; text-align:center; color:#8A1C30;"><h3>جارٍ تجهيز بطاقات لجنة ' + com.no + '...</h3></body></html>');
   setStatus('⏳ جارٍ تجهيز بطاقات لجنة ' + com.no + '...', '#FFD37A');
@@ -1070,7 +1078,7 @@ async function affPrintCommittee(){
     }));
     // 2) مطابقة طالبات اللجنة مع الدفتر
     const found = [], missing = [];
-    com.students.forEach(([n, pname]) => {
+    com.students.filter(([n]) => cmIsPicked(com.no, n)).forEach(([n, pname]) => {
       const hit = cmMatchOne(dbList, pname, gid);
       if(hit) found.push(Object.assign({ seat: n }, hit)); else missing.push(pname);
     });
@@ -1081,11 +1089,16 @@ async function affPrintCommittee(){
       const [p, h] = await Promise.all([base.child('photos').once('value'), base.child('hiddenCards').once('value')]);
       meta[sec] = { photos: p.val() || {}, hidden: toArr(h.val()) };
     }));
-    let entries = found.filter(f => !meta[f.sec].hidden.includes(f.name)).map(f => ({ name: f.name, photo: meta[f.sec].photos[f.idx] || '', gradeId: gid, section: f.sec }));
-    const noPhoto = entries.filter(e => !e.photo);
-    if(noPhoto.length && !confirm(`${noPhoto.length} من طالبات اللجنة بلا صورة.\n\nموافق: اطبعي بطاقاتهن أيضًا (بخانة صورة فارغة).\nإلغاء: اطبعي من لديهن صور فقط.`)) entries = entries.filter(e => e.photo);
-    if(missing.length) alert(`لم أجد هؤلاء الطالبات (${missing.length}) في الدفتر، فلن تُطبع بطاقاتهن. أضيفيهن من «إضافة طالبة» ثم أعيدي الطباعة:\n` + missing.join('\n'));
-    setStatus(`🖨️ تم تجهيز ${entries.length} بطاقة للجنة ${com.no}`, '#BFF0CF');
+    // بطاقات الاختبارات: تُطبع كل طالبات اللجنة (بصورة أو بدونها، وحتى المخفية من بطاقات الطالبات)
+    const gname = (GRADES.find(gr => gr.id === gid) || {}).name || '';
+    const byName = {}; found.forEach(f => { byName[f.seat] = f; });
+    const entries = com.students.filter(([n]) => cmIsPicked(com.no, n)).map(([n, pname]) => {
+      const f = byName[n];
+      return f ? { name: f.name, photo: meta[f.sec].photos[f.idx] || '', gradeId: gid, section: f.sec } : { name: pname, photo: '', gradeId: gid, section: gname };
+    });
+    const noPhoto = entries.filter(e => !e.photo).length;
+    if(missing.length) alert(`${missing.length} طالبة غير موجودة في الدفتر، وسُتطبع بطاقاتها بدون صورة وبصفّها العام:\n` + missing.join('\n') + '\n\nيمكنك إضافتهن إلى شعبهن ثم إعادة الطباعة لتظهر صورهن وشعبهن.');
+    setStatus(`🖨️ تم تجهيز ${entries.length} بطاقة للجنة ${com.no}${noPhoto ? ' (منها ' + noPhoto + ' بدون صورة)' : ''}`, '#BFF0CF');
     printCardEntries(entries, win, 'exam');
   }catch(e){ console.error(e); if(win) win.close(); alert('تعذّر تحميل البيانات من السحابة، تأكدي من الإنترنت وأعيدي المحاولة.'); setStatus('⚠️ تعذّر الاتصال بالسحابة', '#FFB3B3'); }
 }
